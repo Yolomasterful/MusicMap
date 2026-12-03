@@ -1,0 +1,25 @@
+import { Router } from "express";
+import { authenticate, requireLogin } from "../auth.js";
+import { httpError } from "../errors.js";
+
+const router = Router();
+
+router.post("/login", (req, res, next) => {
+  const { username, password } = req.body ?? {};
+  const user = authenticate(username, password);
+  if (!user) return next(httpError(401, "invalid credentials"));
+  req.session.userId = user.id;
+  res.json({ id: user.id, username: user.username, role: user.role });
+});
+
+router.post("/logout", (req, res, next) => {
+  req.session.destroy((err) => {
+    if (err) return next(err);
+    res.clearCookie("connect.sid");
+    res.json({ ok: true });
+  });
+});
+
+router.get("/me", requireLogin, (req, res) => res.json(req.user));
+
+export default router;

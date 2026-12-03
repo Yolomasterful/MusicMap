@@ -1,8 +1,7 @@
-node_modules
-dist
+node_modules/
+dist/
+data/
+*.db
+*.db-wal
+*.db-shm
 .env
-.env.local
-.DS_Store
-*.log
-*.idea
-*lock.json
