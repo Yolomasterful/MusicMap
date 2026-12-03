@@ -26,7 +26,7 @@ async function fetchJson(url) {
   if (res.ok) return { data: await res.json() };
   return {
     retry: res.status >= 500,
-    error: httpError(502, `MusicBrainz responded ${res.status}`),
+    error: httpError(res.status === 404 ? 404 : 502, `MusicBrainz responded ${res.status}`),
   };
 }
 
@@ -70,4 +70,13 @@ export function getReleaseWithTracks(releaseId) {
   return get(`release/${releaseId}`, {
     inc: "recordings artist-credits media release-groups",
   });
+}
+
+// Total number of tracks across all discs of a release.
+export function totalTracks(release) {
+  return (release.media ?? []).reduce((n, m) => n + (m["track-count"] ?? 0), 0);
+}
+
+export function getReleaseSummary(releaseId) {
+  return get(`release/${releaseId}`, { inc: "media artist-credits release-groups" });
 }

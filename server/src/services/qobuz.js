@@ -59,6 +59,9 @@ export async function searchCatalog(kind, query, limit = 10) {
       url: qobuzUrl(kind, String(item.id)),
       bit_depth: item.maximum_bit_depth ?? null,
       sample_rate_hz: khz ? Math.round(khz * 1000) : null,
+      total_tracks: kind === "album" ? item.tracks_count ?? null : null,
+      artist: item.artist?.name ?? null,
+      image: item.image?.small ?? item.image?.thumbnail ?? null,
     };
   });
 }

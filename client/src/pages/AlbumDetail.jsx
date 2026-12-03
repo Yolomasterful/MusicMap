@@ -1,9 +1,11 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { api, formatKhz, mbReleaseGroupUrl, mbReleaseUrl } from "../api.js";
 import { useAuth } from "../auth.jsx";
 import { Cover, FavoriteButton } from "../components/Cards.jsx";
 import LinkButton from "../components/LinkButton.jsx";
+import MatchFlow from "../components/MatchFlow.jsx";
+import Notice from "../components/Notice.jsx";
 
 const fmtDuration = (ms) => {
   if (!ms) return "";
@@ -18,17 +20,22 @@ export default function AlbumDetail() {
   const { user } = useAuth();
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
+  const [fixing, setFixing] = useState(false);
+  const [notice, setNotice] = useState(null);
+
+  const load = useCallback(() => api.album(id).then(setData).catch((e) => setError(e.message)), [id]);
 
   useEffect(() => {
     setData(null);
     setError("");
-    api.album(id).then(setData).catch((e) => setError(e.message));
-  }, [id]);
+    load();
+  }, [load]);
 
   if (error) return <div className="auth-error">{error}</div>;
   if (!data) return <div className="matcher-loading"><span className="spinner" />Loading…</div>;
 
   const { album, versions, tracks, matches, quality } = data;
+  const isCollaborator = ["collaborator", "admin"].includes(user?.role);
 
   return (
     <>
@@ -43,9 +50,31 @@ export default function AlbumDetail() {
               <p>{album.artist} · {album.release_year ?? "year unknown"}</p>
               <div className="row-actions">
                 <FavoriteButton type="album" id={album.id} pill />
+                {isCollaborator && (
+                  <button type="button" className="favorite-btn" onClick={() => setFixing((f) => !f)}>
+                    {fixing ? "Close fix match" : "Fix match"}
+                  </button>
+                )}
               </div>
             </div>
           </div>
+
+          <Notice message={notice} />
+
+          {isCollaborator && fixing && (
+            <section className="matcher-card">
+              <h2>Fix match</h2>
+              <p className="matcher-subtitle">
+                Choose the Qobuz album that matches this one. The MusicBrainz versions are shown for reference.
+              </p>
+              <MatchFlow
+                mode="fix"
+                album={album}
+                localTotal={tracks.length}
+                onSaved={(msg) => { setNotice(msg); setFixing(false); load(); }}
+              />
+            </section>
+          )}
 
           <h2>Tracks</h2>
           <table className="track-table">
@@ -119,7 +148,7 @@ export default function AlbumDetail() {
             </div>
           )}
 
-          {user?.role === "collaborator" && (
+          {isCollaborator && (
             <div className="aside-actions">
               <LinkButton to="/collab" variant="secondary">Open Collaborator tools →</LinkButton>
             </div>

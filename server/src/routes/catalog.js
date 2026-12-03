@@ -3,13 +3,14 @@ import { db } from "../db.js";
 import { search, KINDS } from "../search.js";
 import { httpError } from "../errors.js";
 import { serviceUrl } from "../urls.js";
+import { isCurator } from "../auth.js";
 
 const router = Router();
 const num = (v) => (v === undefined || v === "" ? null : Number(v));
 
 // Collaborators see everything. Anyone else, including anonymous visitors,
 // sees only matched content.
-const seesAll = (req) => req.user?.role === "collaborator";
+const seesAll = (req) => isCurator(req.user);
 
 router.get("/search", (req, res, next) => {
   const kind = req.query.kind;

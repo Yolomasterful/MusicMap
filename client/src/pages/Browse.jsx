@@ -1,7 +1,10 @@
 import { useEffect, useState } from "react";
-import { api } from "../api.js";
-import { Card, Cover, FavoriteButton } from "../components/Cards.jsx";
+import { api, downloadSelection, exportSummary } from "../api.js";
+import { Card, Cover, FavoriteButton, SelectBox } from "../components/Cards.jsx";
 import LinkButton from "../components/LinkButton.jsx";
+import Notice from "../components/Notice.jsx";
+import SelectionBar from "../components/SelectionBar.jsx";
+import { useSelection } from "../components/useSelection.js";
 
 const KINDS = [
   { value: "album", label: "Albums" },
@@ -26,6 +29,7 @@ const SERVICES = [
   { value: "", label: "Any service" },
   { value: "qobuz", label: "Qobuz" },
 ];
+const SERVICE_LABEL = { qobuz: "Qobuz", musicbrainz: "MusicBrainz", "": "Qobuz" };
 
 export default function Browse() {
   const [kind, setKind] = useState("album");
@@ -38,8 +42,13 @@ export default function Browse() {
   const [error, setError] = useState("");
   const [selectedArtist, setSelectedArtist] = useState(null);
   const [artistAlbums, setArtistAlbums] = useState(null); // null = loading
+  const [notice, setNotice] = useState(null);
+  const [exporting, setExporting] = useState(false);
+  const sel = useSelection();
 
   const qualityApplies = kind !== "artist";
+  // Selection exports use the chosen service, or Qobuz when "Any" is picked.
+  const exportService = service || "qobuz";
 
   useEffect(() => {
     let cancelled = false;
@@ -56,6 +65,12 @@ export default function Browse() {
     return () => { cancelled = true; clearTimeout(timer); };
   }, [kind, q, bit, rate, service]);
 
+  function changeKind(next) {
+    setKind(next);
+    sel.clear();
+    setNotice(null);
+  }
+
   async function selectArtist(artist) {
     setSelectedArtist(artist);
     setArtistAlbums(null);
@@ -67,6 +82,22 @@ export default function Browse() {
     }
   }
 
+  async function exportSelected() {
+    const items = [...sel.selected].map((id) => ({ entity_type: kind, entity_id: id }));
+    setExporting(true);
+    setNotice(null);
+    try {
+      const r = await downloadSelection(items, exportService);
+      setNotice(exportSummary(r, SERVICE_LABEL[exportService]));
+    } catch (e) {
+      setNotice({ ok: false, text: e.message });
+    } finally {
+      setExporting(false);
+    }
+  }
+
+  const pick = (id) => ({ checked: sel.has(id), onToggle: () => sel.toggle(id) });
+
   function renderResults() {
     if (kind === "artist") {
       return (
@@ -75,6 +106,7 @@ export default function Browse() {
             <Card key={a.id} variant="artist" rgId={a.rg_id} title={a.name}
                   selected={selectedArtist?.id === a.id}
                   onClick={() => selectArtist(a)}
+                  select={pick(a.id)}
                   favorite={{ type: "artist", id: a.id }} />
           ))}
         </div>
@@ -85,6 +117,7 @@ export default function Browse() {
         <div className="album-grid">
           {results.map((a) => (
             <Card key={a.id} rgId={a.rg_id} title={a.name} to={`/albums/${a.id}`}
+                  select={pick(a.id)}
                   favorite={{ type: "album", id: a.id }} />
           ))}
         </div>
@@ -94,6 +127,7 @@ export default function Browse() {
       <ul className="result-list">
         {results.map((t) => (
           <li key={t.id} className="result-row">
+            <SelectBox checked={sel.has(t.id)} onToggle={() => sel.toggle(t.id)} inline />
             <div className="result-main">
               <div className="result-title">{t.name}</div>
             </div>
@@ -122,7 +156,7 @@ export default function Browse() {
         {KINDS.map((k) => (
           <button key={k.value} type="button"
                   className={`tab-btn${kind === k.value ? " active" : ""}`}
-                  onClick={() => setKind(k.value)}>
+                  onClick={() => changeKind(k.value)}>
             {k.label}
           </button>
         ))}
@@ -156,17 +190,35 @@ export default function Browse() {
         {service ? (
           <button type="button" className="btn btn-secondary"
                   onClick={() => window.location.assign(api.exportUrl(kind, service))}>
-            Export {kind} URLs (CSV)
+            Export all {kind} URLs (CSV)
           </button>
         ) : (
-          <span className="muted">Choose a service to export its URLs as CSV.</span>
+          <span className="muted">Choose a service to export every {kind} as CSV.</span>
         )}
       </div>
 
       {error && <div className="auth-error">{error}</div>}
       {loading && <div className="matcher-loading"><span className="spinner" />Searching…</div>}
       {!loading && results.length === 0 && <div className="empty-state">No results.</div>}
-      {!loading && results.length > 0 && renderResults()}
+
+      {!loading && results.length > 0 && (
+        <>
+          <SelectionBar
+            count={sel.size}
+            total={results.length}
+            onSelectAll={() => sel.setAll(results.map((r) => r.id))}
+            onClear={sel.clear}
+            actions={
+              <button type="button" className="btn btn-primary"
+                      disabled={!sel.size || exporting} onClick={exportSelected}>
+                Export selected ({SERVICE_LABEL[exportService]} · TXT)
+              </button>
+            }
+          />
+          <Notice message={notice} />
+          {renderResults()}
+        </>
+      )}
 
       {kind === "artist" && selectedArtist && (
         <section className="discography">

@@ -2,6 +2,7 @@ import { Router } from "express";
 import { db } from "../db.js";
 import { requireLogin } from "../auth.js";
 import { httpError } from "../errors.js";
+import { exportFavoritesText } from "../exporter.js";
 
 const router = Router();
 const TABLE = { artist: "artists", album: "albums", track: "tracks" };
@@ -32,6 +33,18 @@ router.get("/favorites", requireLogin, (req, res) => {
      WHERE f.user_id = ? AND f.entity_type = 'track'
      ORDER BY t.title`).all(uid);
   res.json({ albums, artists, tracks });
+});
+
+// Every favourite that is matched on the service, as a .txt of URLs.
+router.get("/favorites/export", requireLogin, (req, res, next) => {
+  const service = req.query.service;
+  if (!service) return next(httpError(400, "service is required"));
+  const { text, skipped } = exportFavoritesText(req.user.id, service);
+  res.set({
+    "Content-Type": "text/plain; charset=utf-8",
+    "Content-Disposition": `attachment; filename="music-map-favorites-${service}.txt"`,
+    "X-Export-Skipped": String(skipped),
+  }).send(text);
 });
 
 router.post("/favorites", requireLogin, (req, res, next) => {

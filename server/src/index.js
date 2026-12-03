@@ -10,6 +10,7 @@ import catalogRoutes from "./routes/catalog.js";
 import exportRoutes from "./routes/export.js";
 import collabRoutes from "./routes/collab.js";
 import favoritesRoutes from "./routes/favorites.js";
+import adminRoutes from "./routes/admin.js";
 import { qobuzStatus } from "./services/qobuz.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -26,7 +27,7 @@ app.use(session({
 }));
 app.use(loadUser);
 
-app.use("/api", authRoutes, catalogRoutes, exportRoutes, favoritesRoutes, collabRoutes);
+app.use("/api", authRoutes, catalogRoutes, exportRoutes, favoritesRoutes, collabRoutes, adminRoutes);
 app.use("/api", (_req, res) => res.status(404).json({ error: "not found" }));
 
 // In production, serve the built React app from the same origin.

@@ -17,13 +17,19 @@ export function AuthProvider({ children }) {
     return me;
   };
 
+  const register = async (username, password) => {
+    const me = await api.register(username, password);
+    setUser(me);
+    return me;
+  };
+
   const logout = async () => {
     await api.logout();
     setUser(null);
   };
 
   return (
-    <AuthContext.Provider value={{ user, ready, login, logout }}>
+    <AuthContext.Provider value={{ user, ready, login, register, logout }}>
       {children}
     </AuthContext.Provider>
   );

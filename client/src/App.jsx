@@ -7,6 +7,9 @@ import Browse from "./pages/Browse.jsx";
 import AlbumDetail from "./pages/AlbumDetail.jsx";
 import Favorites from "./pages/Favorites.jsx";
 import Collaborator from "./pages/Collaborator.jsx";
+import Admin from "./pages/Admin.jsx";
+
+const CURATORS = ["collaborator", "admin"];
 
 export default function App() {
   const { user, logout } = useAuth();
@@ -26,9 +29,14 @@ export default function App() {
               Favorites
             </LinkButton>
           )}
-          {user?.role === "collaborator" && (
+          {user && CURATORS.includes(user.role) && (
             <LinkButton to="/collab" variant="nav" active={pathname.startsWith("/collab")}>
               Collaborator
+            </LinkButton>
+          )}
+          {user?.role === "admin" && (
+            <LinkButton to="/admin" variant="nav" active={pathname.startsWith("/admin")}>
+              Admin
             </LinkButton>
           )}
           {user ? (
@@ -48,7 +56,8 @@ export default function App() {
           <Route path="/" element={<Browse />} />
           <Route path="/albums/:id" element={<AlbumDetail />} />
           <Route path="/favorites" element={<RequireAuth><Favorites /></RequireAuth>} />
-          <Route path="/collab" element={<RequireAuth role="collaborator"><Collaborator /></RequireAuth>} />
+          <Route path="/collab" element={<RequireAuth roles={CURATORS}><Collaborator /></RequireAuth>} />
+          <Route path="/admin" element={<RequireAuth roles={["admin"]}><Admin /></RequireAuth>} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>

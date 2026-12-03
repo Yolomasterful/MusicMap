@@ -1,14 +1,15 @@
 import { Router } from "express";
-import { requireRole } from "../auth.js";
+import { requireRoles, CURATOR_ROLES } from "../auth.js";
 import * as mb from "../services/musicbrainz.js";
 import * as qobuz from "../services/qobuz.js";
 import { ingestRelease } from "../ingest.js";
 import { recordMatch, recordQuality } from "../matching.js";
 import { httpError } from "../errors.js";
+import { scoreLookup } from "../matchScore.js";
 import { KINDS } from "../search.js";
 
 const router = Router();
-const collab = requireRole("collaborator");
+const collab = requireRoles(...CURATOR_ROLES);
 
 router.get("/collab/mb/release-groups", collab, async (req, res, next) => {
   try {
@@ -27,7 +28,68 @@ router.get("/collab/mb/release-groups/:mbid/releases", collab, async (req, res, 
     const releases = await mb.listReleasesForGroup(req.params.mbid);
     res.json(releases.map((r) => ({
       id: r.id, title: r.title, country: r.country ?? null, date: r.date ?? null,
+      total_tracks: mb.totalTracks(r),
     })));
+  } catch (err) { next(err); }
+});
+
+// Summary of one release, used when a MusicBrainz URL is pasted.
+router.get("/collab/mb/releases/:mbid", collab, async (req, res, next) => {
+  try {
+    const r = await mb.getReleaseSummary(req.params.mbid);
+    res.json({
+      id: r.id,
+      title: r.title,
+      artist: r["artist-credit"]?.[0]?.name ?? null,
+      country: r.country ?? null,
+      date: r.date ?? null,
+      total_tracks: mb.totalTracks(r),
+      group_id: r["release-group"]?.id ?? null,
+      group_title: r["release-group"]?.title ?? null,
+    });
+  } catch (err) { next(err); }
+});
+
+// One call for the whole add / fix flow: MusicBrainz versions and Qobuz candidates
+// are fetched together and scored against each other.
+router.get("/collab/lookup", collab, async (req, res, next) => {
+  try {
+    const title = String(req.query.title ?? "").trim();
+    const artist = String(req.query.artist ?? "").trim();
+    const group = String(req.query.group ?? "").trim();
+    if (!group) throw httpError(400, "group (MusicBrainz release group id) is required");
+
+    const [mbRes, qbRes] = await Promise.allSettled([
+      mb.listReleasesForGroup(group),
+      qobuz.searchCatalog("album", `${artist} ${title}`.trim(), 10),
+    ]);
+
+    const releases = mbRes.status === "fulfilled"
+      ? mbRes.value.map((r) => ({
+          id: r.id,
+          title: r.title,
+          country: r.country ?? null,
+          date: r.date ?? null,
+          total_tracks: mb.totalTracks(r),
+        }))
+      : [];
+    const qobuzCandidates = qbRes.status === "fulfilled" ? qbRes.value : [];
+
+    const scored = scoreLookup({
+      groupTitle: title,
+      groupArtist: artist,
+      releases,
+      qobuzCandidates,
+    });
+
+    res.json({
+      group: { id: group, title, artist },
+      ...scored,
+      errors: {
+        musicbrainz: mbRes.status === "rejected" ? mbRes.reason.message : null,
+        qobuz: qbRes.status === "rejected" ? qbRes.reason.message : null,
+      },
+    });
   } catch (err) { next(err); }
 });
 

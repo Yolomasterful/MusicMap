@@ -66,6 +66,18 @@ The server serves `client/dist` and the API from one origin on port 3001.
 2. The collaborator finds the album in the local catalogue, searches Qobuz, picks the candidate, and chooses exact or probable (with confidence). The candidate's bit depth and sample rate are saved as quality.
 3. Normal users browse matched albums only. They can filter by bit depth and sample rate, and export matched URLs as CSV for a chosen service.
 
+## Accounts and roles
+
+| Role | How it is created | Can do |
+|---|---|---|
+| normal | Self-registration on the Login page | Browse, favourite, export |
+| collaborator | Admin page (or CLI) | Everything normal users can, plus ingest and match albums and fix matches |
+| admin | CLI only: `make create-user USER=name PASS=secret ROLE=admin` | Everything collaborators can, plus create collaborator accounts |
+
+Admins cannot be created from the website. Accounts created on the website must
+meet the rules in `server/src/auth.js` (username 3–32 characters, password 8 or more).
+The command line is not limited by those rules.
+
 ## Requirement map
 
 | Requirement | Where |
