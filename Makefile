@@ -24,7 +24,7 @@ build: install
 start: build
 	cd server && npm start
 
-user:
+user: install
 	cd server && npm run create-user -- "$(USER)" "$(PASS)" "$(or $(ROLE),normal)"
 
 clean:
