@@ -3,12 +3,11 @@ import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "../auth.jsx";
 import LinkButton from "../components/LinkButton.jsx";
 
-// Sign in, or create a normal account. Admins and collaborators are created by an admin / the CLI.
 export default function Login() {
   const { user, login, register } = useAuth();
   const location = useLocation();
   const from = location.state?.from ?? "/";
-  const [mode, setMode] = useState("signin"); // "signin" | "register"
+  const [mode, setMode] = useState("signin"); 
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -17,7 +16,6 @@ export default function Login() {
 
   const isRegister = mode === "register";
 
-  // Once logged in, return to where the visitor came from.
   if (user) return <Navigate to={from} replace />;
 
   function switchMode() {

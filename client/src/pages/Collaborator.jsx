@@ -5,7 +5,6 @@ import MatchFlow from "../components/MatchFlow.jsx";
 import Notice from "../components/Notice.jsx";
 import { mbReleaseUrl } from "../api.js";
 
-// Queue of approved pairs. Each item is one MusicBrainz version plus one Qobuz album.
 function IngestQueue({ queue, onRemove, onRun, running, message }) {
   if (queue.length === 0 && !message) return null;
   return (
@@ -64,7 +63,6 @@ export default function Collaborator() {
     setQueue((q) => q.filter((x) => x.key !== key));
   }
 
-  // Ingests each pair in turn. Pairs that fail stay in the queue with the error shown.
   async function runQueue() {
     setRunning(true);
     setMessage(null);
@@ -110,7 +108,7 @@ export default function Collaborator() {
       <section className="matcher-card">
         <h2>Add an album</h2>
         <p className="matcher-subtitle">
-          Search for an album. MusicBrainz versions and Qobuz albums are compared
+          Search by album or track, or paste a URL. MusicBrainz versions and Qobuz albums are compared
           automatically, so you only pick the pair.
         </p>
         <MatchFlow mode="add" onQueue={addToQueue} />

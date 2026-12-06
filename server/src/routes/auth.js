@@ -14,7 +14,6 @@ router.post("/login", (req, res, next) => {
   res.json({ id: user.id, username: user.username, role: user.role });
 });
 
-// Self-registration. Always creates a normal user, then logs them in.
 router.post("/register", (req, res, next) => {
   try {
     const { username, password } = req.body ?? {};

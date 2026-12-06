@@ -4,7 +4,6 @@ import { httpError } from "../errors.js";
 
 const router = Router();
 
-// Whole-level CSV (existing Browse export button).
 router.get("/export", (req, res, next) => {
   const { kind, service } = req.query;
   if (!service) return next(httpError(400, "service is required"));
@@ -19,7 +18,6 @@ router.get("/export", (req, res, next) => {
   }
 });
 
-// Selected items as a .txt of URLs. Body: { items: [{entity_type, entity_id}], service }
 router.post("/export/selection", (req, res, next) => {
   try {
     const { items, service } = req.body ?? {};

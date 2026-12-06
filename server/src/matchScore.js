@@ -1,15 +1,9 @@
-// Scores MusicBrainz releases against Qobuz album candidates so the most likely
-// pairs sort to the top. All scores are 0..1.
-//
-// Editions (remasters, deluxe, live, year...) are kept as their own signal rather
-// than being thrown away. A title that differs only by edition can never be an
-// exact match, and its score is capped.
 
-const EDITION_CAP = 0.7;   // different edition: never reads as a near-certain match
-const TITLE_FLOOR = 0.75;  // titles that only partly match cap lower
+
+const EDITION_CAP = 0.7;   
+const TITLE_FLOOR = 0.75;  
 const PARTIAL_TITLE_CAP = 0.6;
 
-// Words that mark an edition when they appear in brackets or after a " - ".
 const EDITION = new RegExp(
   "\\b(remaster(ed)?|deluxe|edition|version|mono|stereo|bonus|expanded|anniversary|" +
   "reissue|explicit|hi-?res|sampler|live|acoustic|instrumental|remix|demo|edit|clean|" +
@@ -17,7 +11,6 @@ const EDITION = new RegExp(
   "i"
 );
 
-// Lowercase, no accents, no punctuation.
 const fold = (s) =>
   (s ?? "")
     .normalize("NFKD")
@@ -27,7 +20,6 @@ const fold = (s) =>
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
 
-// "Minute by Minute (2016 Remaster)" -> { base: "minute by minute", tags: {"2016", "remaster"} }
 export function splitTitle(raw) {
   const tags = new Set();
   const addTags = (text) => {
@@ -52,13 +44,11 @@ export function splitTitle(raw) {
   return { base: fold(rest), tags };
 }
 
-// Label shown on each card, e.g. "2016 remaster", or "Original" when there is no edition.
 export function editionLabel(raw) {
   const tags = [...splitTitle(raw).tags].sort().join(" ");
   return tags || "Original";
 }
 
-// Token overlap (Dice coefficient) between two titles. 1 means the same words.
 export function similarity(a, b) {
   const na = fold(a);
   const nb = fold(b);
@@ -71,7 +61,6 @@ export function similarity(a, b) {
   return (2 * common) / (A.size + B.size);
 }
 
-// Jaccard overlap of two edition tag sets. Two empty sets (both original) count as equal.
 export function editionSimilarity(A, B) {
   if (!A.size && !B.size) return 1;
   let common = 0;
@@ -79,7 +68,6 @@ export function editionSimilarity(A, B) {
   return common / (A.size + B.size - common);
 }
 
-// Track counts: equal is best, one or two off scores less, unknown is neutral.
 export function trackSimilarity(a, b) {
   if (a == null || b == null) return 0.5;
   const d = Math.abs(a - b);
@@ -109,7 +97,6 @@ export function pairScore({ mbTitle, groupTitle, qbName, groupArtist, qbArtist, 
   return { score: round(score), match_type: exact ? "exact" : "probable" };
 }
 
-// Scores every (release, candidate) pair. Each side is then sorted by its best pair.
 export function scoreLookup({ groupTitle, groupArtist, releases, qobuzCandidates }) {
   const pairs = [];
   for (const r of releases) {

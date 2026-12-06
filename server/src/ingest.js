@@ -1,11 +1,8 @@
 import { db } from "./db.js";
 import { getReleaseWithTracks } from "./services/musicbrainz.js";
 
-// Fetches a MusicBrainz release, then writes artist/album/tracks in one
-// transaction. Versions sharing a release group land on the same album row,
-// and recordings are de-duplicated per album, so versions collapse together.
 export async function ingestRelease(releaseMbid) {
-  const rel = await getReleaseWithTracks(releaseMbid); // network first, DB after
+  const rel = await getReleaseWithTracks(releaseMbid); 
   const rg = rel["release-group"];
   const artist = rel["artist-credit"][0].artist;
 

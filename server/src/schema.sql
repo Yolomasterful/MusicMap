@@ -1,6 +1,4 @@
--- Hierarchy: artist -> album -> track.
--- An album is keyed by its MusicBrainz release group, so versions/editions
--- of the same album collapse into one row (album_versions holds the editions).
+
 
 CREATE TABLE IF NOT EXISTS users (
   id            INTEGER PRIMARY KEY,
@@ -54,8 +52,6 @@ CREATE TABLE IF NOT EXISTS tracks (
   UNIQUE (album_id, mb_recording_id)
 );
 
--- Collaborator-made matches. One row per entity per service.
--- entity_id is polymorphic (artist/album/track), so it has no FK.
 CREATE TABLE IF NOT EXISTS service_matches (
   id           INTEGER PRIMARY KEY,
   entity_type  TEXT NOT NULL CHECK (entity_type IN ('artist', 'album', 'track')),

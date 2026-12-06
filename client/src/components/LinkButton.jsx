@@ -1,7 +1,5 @@
 import { useNavigate } from "react-router-dom";
 
-// A button that navigates inside the app (`to`) or opens a new tab (`href`).
-// Used everywhere the UI would otherwise show a text link.
 export default function LinkButton({
   to,
   href,

@@ -8,7 +8,7 @@ import { useSelection } from "../components/useSelection.js";
 import { useFavorites } from "../favorites.jsx";
 
 const keyOf = (type, id) => `${type}:${id}`;
-// "album:12" -> { entity_type: "album", entity_id: 12 }
+
 const toItems = (keys) => [...keys].map((k) => {
   const [entity_type, id] = k.split(":");
   return { entity_type, entity_id: Number(id) };
@@ -22,7 +22,6 @@ export default function Favorites() {
   const [busy, setBusy] = useState(false);
   const sel = useSelection();
 
-  // Reload whenever a favourite is added or removed.
   useEffect(() => {
     api.favorites().then(setData).catch((e) => setError(e.message));
   }, [keys]);

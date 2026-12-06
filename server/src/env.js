@@ -1,6 +1,5 @@
-// Loads the single .env file in the project root (one level above server/).
-// Must be imported first by any entry point, before other modules read
-// process.env. Values already set in the real environment are not overridden.
+
+
 import dotenv from "dotenv";
 import path from "node:path";
 import { fileURLToPath } from "node:url";

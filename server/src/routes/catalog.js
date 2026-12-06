@@ -4,12 +4,11 @@ import { search, KINDS } from "../search.js";
 import { httpError } from "../errors.js";
 import { serviceUrl } from "../urls.js";
 import { isCurator } from "../auth.js";
+import { cleanQuery, parseYear } from "../validate.js";
 
 const router = Router();
 const num = (v) => (v === undefined || v === "" ? null : Number(v));
 
-// Collaborators see everything. Anyone else, including anonymous visitors,
-// sees only matched content.
 const seesAll = (req) => isCurator(req.user);
 
 router.get("/search", (req, res, next) => {
@@ -18,7 +17,8 @@ router.get("/search", (req, res, next) => {
   const khz = num(req.query.min_sample_rate_khz);
   res.json(search({
     kind,
-    q: req.query.q ?? "",
+    q: cleanQuery(req.query.q),
+    year: parseYear(req.query.year),
     minBitDepth: num(req.query.min_bit_depth),
     minSampleRateHz: khz ? Math.round(khz * 1000) : null,
     serviceCode: req.query.service || null,

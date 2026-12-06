@@ -35,7 +35,6 @@ router.get("/favorites", requireLogin, (req, res) => {
   res.json({ albums, artists, tracks });
 });
 
-// Every favourite that is matched on the service, as a .txt of URLs.
 router.get("/favorites/export", requireLogin, (req, res, next) => {
   const service = req.query.service;
   if (!service) return next(httpError(400, "service is required"));

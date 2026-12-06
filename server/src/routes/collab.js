@@ -5,7 +5,10 @@ import * as qobuz from "../services/qobuz.js";
 import { ingestRelease } from "../ingest.js";
 import { recordMatch, recordQuality } from "../matching.js";
 import { httpError } from "../errors.js";
+import { cleanQuery, parseOffset, parseYear } from "../validate.js";
+import { collectPages } from "../paging.js";
 import { scoreLookup } from "../matchScore.js";
+import { parseSourceUrl } from "../urls.js";
 import { KINDS } from "../search.js";
 
 const router = Router();
@@ -13,13 +16,18 @@ const collab = requireRoles(...CURATOR_ROLES);
 
 router.get("/collab/mb/release-groups", collab, async (req, res, next) => {
   try {
-    const groups = await mb.searchReleaseGroups(req.query.title ?? "", req.query.artist);
-    res.json(groups.map((g) => ({
-      id: g.id,
-      title: g.title,
-      artist: g["artist-credit"]?.[0]?.name ?? null,
-      first_release_date: g["first-release-date"] ?? null,
-    })));
+    const title = cleanQuery(req.query.title);
+    if (!title) throw httpError(400, "title is required");
+    const artist = cleanQuery(req.query.artist);
+    const year = parseYear(req.query.year);
+    const includeVA = req.query.include_va === "1";
+    const includeSingles = req.query.include_singles === "1";
+    const offset = parseOffset(req.query.offset);
+    res.json(await collectPages({
+      offset,
+      fetchPage: (start, limit) => mb.searchReleaseGroupsPage({ title, artist, offset: start, limit }),
+      toItems: (raw) => mb.releaseGroupItems(raw, { year, includeVA, includeSingles }),
+    }));
   } catch (err) { next(err); }
 });
 
@@ -33,7 +41,6 @@ router.get("/collab/mb/release-groups/:mbid/releases", collab, async (req, res, 
   } catch (err) { next(err); }
 });
 
-// Summary of one release, used when a MusicBrainz URL is pasted.
 router.get("/collab/mb/releases/:mbid", collab, async (req, res, next) => {
   try {
     const r = await mb.getReleaseSummary(req.params.mbid);
@@ -50,18 +57,18 @@ router.get("/collab/mb/releases/:mbid", collab, async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-// One call for the whole add / fix flow: MusicBrainz versions and Qobuz candidates
-// are fetched together and scored against each other.
 router.get("/collab/lookup", collab, async (req, res, next) => {
   try {
     const title = String(req.query.title ?? "").trim();
     const artist = String(req.query.artist ?? "").trim();
     const group = String(req.query.group ?? "").trim();
+    const seedId = String(req.query.qobuz_id ?? "").trim();
     if (!group) throw httpError(400, "group (MusicBrainz release group id) is required");
 
-    const [mbRes, qbRes] = await Promise.allSettled([
+    const [mbRes, qbRes, seedRes] = await Promise.allSettled([
       mb.listReleasesForGroup(group),
       qobuz.searchCatalog("album", `${artist} ${title}`.trim(), 10),
+      seedId ? qobuz.getAlbum(seedId) : Promise.resolve(null),
     ]);
 
     const releases = mbRes.status === "fulfilled"
@@ -73,7 +80,12 @@ router.get("/collab/lookup", collab, async (req, res, next) => {
           total_tracks: mb.totalTracks(r),
         }))
       : [];
-    const qobuzCandidates = qbRes.status === "fulfilled" ? qbRes.value : [];
+
+    let qobuzCandidates = qbRes.status === "fulfilled" ? qbRes.value : [];
+    if (seedRes.status === "fulfilled" && seedRes.value
+        && !qobuzCandidates.some((c) => c.id === seedRes.value.id)) {
+      qobuzCandidates = [seedRes.value, ...qobuzCandidates];
+    }
 
     const scored = scoreLookup({
       groupTitle: title,
@@ -87,9 +99,54 @@ router.get("/collab/lookup", collab, async (req, res, next) => {
       ...scored,
       errors: {
         musicbrainz: mbRes.status === "rejected" ? mbRes.reason.message : null,
-        qobuz: qbRes.status === "rejected" ? qbRes.reason.message : null,
+        qobuz: qbRes.status === "rejected"
+          ? qbRes.reason.message
+          : seedRes.status === "rejected" ? seedRes.reason.message : null,
       },
     });
+  } catch (err) { next(err); }
+});
+
+router.get("/collab/resolve", collab, async (req, res, next) => {
+  try {
+    const src = parseSourceUrl(req.query.url);
+    if (!src) {
+      throw httpError(400, "Paste a Qobuz album URL, or a MusicBrainz release or release-group URL");
+    }
+    if (src.service === "qobuz") {
+      return res.json({ source: "qobuz", qobuz: await qobuz.getAlbum(src.id) });
+    }
+    if (src.kind === "release-group") {
+      return res.json({ source: "musicbrainz-group", group: await mb.getReleaseGroupInfo(src.mbid) });
+    }
+    const r = await mb.getReleaseSummary(src.mbid);
+    res.json({
+      source: "musicbrainz-release",
+      release_id: r.id,
+      group: {
+        id: r["release-group"]?.id,
+        title: r["release-group"]?.title,
+        artist: r["artist-credit"]?.[0]?.name ?? "",
+      },
+    });
+  } catch (err) { next(err); }
+});
+
+router.get("/collab/mb/recordings", collab, async (req, res, next) => {
+  try {
+    const title = cleanQuery(req.query.title);
+    if (!title) throw httpError(400, "title is required");
+    const artist = cleanQuery(req.query.artist);
+    const year = parseYear(req.query.year);
+    const includeVA = req.query.include_va === "1";
+    const includeSingles = req.query.include_singles === "1";
+    const offset = parseOffset(req.query.offset);
+    const seen = new Set();
+    res.json(await collectPages({
+      offset,
+      fetchPage: (start, limit) => mb.searchRecordingsPage({ title, artist, offset: start, limit }),
+      toItems: (raw) => mb.albumsFromRecordings(raw, { year, includeVA, includeSingles, seen }),
+    }));
   } catch (err) { next(err); }
 });
 

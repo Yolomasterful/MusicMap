@@ -9,7 +9,6 @@ const csvCell = (v) => {
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 
-// One CSV row per matched entity on the chosen service: its URL.
 export function exportUrlsCsv(kind, serviceCode) {
   if (!KINDS.includes(kind)) throw httpError(400, `kind must be one of ${KINDS.join(", ")}`);
   const [table, col] = TABLES[kind];
@@ -28,8 +27,6 @@ export function exportUrlsCsv(kind, serviceCode) {
   return lines.map((row) => row.map(csvCell).join(",")).join("\r\n") + "\r\n";
 }
 
-// Plain-text export of chosen items: one URL per line.
-// items: [{ entity_type, entity_id }]. Items with no match on the service are skipped.
 export function exportSelectionText(items, serviceCode) {
   const seen = new Set();
   const wanted = [];
@@ -56,7 +53,6 @@ export function exportSelectionText(items, serviceCode) {
   return { text: lines.length ? lines.join("\n") + "\n" : "", skipped };
 }
 
-// Plain-text export of every favourite a user has that is matched on the service.
 export function exportFavoritesText(userId, serviceCode) {
   const total = db.prepare("SELECT COUNT(*) AS n FROM favorites WHERE user_id = ?").get(userId).n;
   const rows = db.prepare(

@@ -23,14 +23,13 @@ app.use(session({
   resave: false,
   saveUninitialized: false,
   cookie: { httpOnly: true, sameSite: "lax", maxAge: 12 * 60 * 60 * 1000 },
-  // Uses the in-memory store. Swap in a persistent store for production.
+
 }));
 app.use(loadUser);
 
 app.use("/api", authRoutes, catalogRoutes, exportRoutes, favoritesRoutes, collabRoutes, adminRoutes);
 app.use("/api", (_req, res) => res.status(404).json({ error: "not found" }));
 
-// In production, serve the built React app from the same origin.
 const dist = path.join(here, "..", "..", "client", "dist");
 if (fs.existsSync(dist)) {
   app.use(express.static(dist));

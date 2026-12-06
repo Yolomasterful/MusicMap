@@ -1,8 +1,5 @@
-// Qobuz catalogue client. Reads its three settings from the root .env:
-//   QOBUZ_APP_ID              sent as the X-App-Id header
-//   QOBUZ_USER                the Qobuz account name (checked at startup, not sent per request)
-//   QOBUZ_USER_AUTH_TOKEN     sent as the X-User-Auth-Token header
-// Qobuz restricts API access; verify endpoints against your approved docs.
+
+
 import { qobuzUrl } from "../urls.js";
 
 const BASE = "https://www.qobuz.com/api.json/0.2";
@@ -27,41 +24,57 @@ export function qobuzStatus() {
     : `Qobuz configured for user ${user}`;
 }
 
-export async function searchCatalog(kind, query, limit = 10) {
-  const { appId, token, missing } = qobuzConfig();
-  if (missing.length) {
-    const err = new Error(`Qobuz not configured: set ${missing.join(", ")} in .env`);
+function requireConfig() {
+  const cfg = qobuzConfig();
+  if (cfg.missing.length) {
+    const err = new Error(`Qobuz not configured: set ${cfg.missing.join(", ")} in .env`);
     err.status = 503;
     throw err;
   }
+  return cfg;
+}
 
-  const url = new URL(`${BASE}/catalog/search`);
-  url.searchParams.set("query", query);
-  url.searchParams.set("limit", String(limit));
+async function getJson(url, cfg) {
   const res = await fetch(url, {
-    headers: { "X-App-Id": appId, "X-User-Auth-Token": token },
+    headers: { "X-App-Id": cfg.appId, "X-User-Auth-Token": cfg.token },
   });
   if (!res.ok) {
     const body = await res.text();
-    console.error(`Qobuz ${res.status} for "${query}": ${body.slice(0, 300)}`);
+    console.error(`Qobuz ${res.status} for ${url.pathname}: ${body.slice(0, 300)}`);
     const err = new Error(`Qobuz responded ${res.status}`);
     err.status = 502;
     throw err;
   }
+  return res.json();
+}
 
-  const data = await res.json();
-  const items = data[BUCKET[kind]]?.items ?? [];
-  return items.map((item) => {
-    const khz = item.maximum_sampling_rate;
-    return {
-      id: String(item.id),
-      name: item.title ?? item.name,
-      url: qobuzUrl(kind, String(item.id)),
-      bit_depth: item.maximum_bit_depth ?? null,
-      sample_rate_hz: khz ? Math.round(khz * 1000) : null,
-      total_tracks: kind === "album" ? item.tracks_count ?? null : null,
-      artist: item.artist?.name ?? null,
-      image: item.image?.small ?? item.image?.thumbnail ?? null,
-    };
-  });
+function normalize(kind, item) {
+  const khz = item.maximum_sampling_rate;
+  return {
+    id: String(item.id),
+    name: item.title ?? item.name,
+    url: qobuzUrl(kind, String(item.id)),
+    bit_depth: item.maximum_bit_depth ?? null,
+    sample_rate_hz: khz ? Math.round(khz * 1000) : null,
+    total_tracks: kind === "album" ? item.tracks_count ?? null : null,
+    artist: item.artist?.name ?? null,
+    image: item.image?.small ?? item.image?.thumbnail ?? null,
+  };
+}
+
+export async function searchCatalog(kind, query, limit = 10) {
+  const cfg = requireConfig();
+  const url = new URL(`${BASE}/catalog/search`);
+  url.searchParams.set("query", query);
+  url.searchParams.set("limit", String(limit));
+  const data = await getJson(url, cfg);
+  return (data[BUCKET[kind]]?.items ?? []).map((item) => normalize(kind, item));
+}
+
+export async function getAlbum(id) {
+  const cfg = requireConfig();
+  const url = new URL(`${BASE}/album/get`);
+  url.searchParams.set("album_id", String(id));
+  const data = await getJson(url, cfg);
+  return normalize("album", data);
 }

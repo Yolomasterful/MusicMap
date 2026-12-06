@@ -1,6 +1,5 @@
 import { useCallback, useState } from "react";
 
-// Set of selected ids with toggle / select-all / clear.
 export function useSelection() {
   const [selected, setSelected] = useState(() => new Set());
 

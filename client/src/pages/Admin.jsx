@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
+import { useAuth } from "../auth.jsx";
 import Notice from "../components/Notice.jsx";
 
 export default function Admin() {
+  const { user: me } = useAuth();
   const [users, setUsers] = useState(null);
   const [loadError, setLoadError] = useState("");
   const [username, setUsername] = useState("");
@@ -10,6 +12,7 @@ export default function Admin() {
   const [confirm, setConfirm] = useState("");
   const [message, setMessage] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [confirmId, setConfirmId] = useState(null); 
 
   const load = useCallback(() => {
     api.adminUsers().then(setUsers).catch((e) => setLoadError(e.message));
@@ -37,6 +40,48 @@ export default function Admin() {
     }
   }
 
+  async function deleteAccount(account) {
+    setBusy(true);
+    setMessage(null);
+    try {
+      await api.adminDeleteUser(account.id);
+      setMessage({ ok: true, text: `Deleted account "${account.username}".` });
+      setConfirmId(null);
+      load();
+    } catch (err) {
+      setMessage({ ok: false, text: err.message });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const canDelete = (account) => account.role !== "admin" && account.id !== me?.id;
+
+  function actionFor(account) {
+    if (account.id === me?.id) return <span className="muted">You</span>;
+    if (account.role === "admin") return <span className="muted">Command line only</span>;
+    if (confirmId === account.id) {
+      return (
+        <div className="row-actions">
+          <button type="button" className="matcher-btn matcher-btn-danger"
+                  disabled={busy} onClick={() => deleteAccount(account)}>
+            Confirm delete
+          </button>
+          <button type="button" className="matcher-btn matcher-btn-ghost"
+                  disabled={busy} onClick={() => setConfirmId(null)}>
+            Cancel
+          </button>
+        </div>
+      );
+    }
+    return canDelete(account) && (
+      <button type="button" className="matcher-btn matcher-btn-secondary"
+              disabled={busy} onClick={() => { setConfirmId(account.id); setMessage(null); }}>
+        Delete
+      </button>
+    );
+  }
+
   const counts = users
     ? users.reduce((acc, u) => ({ ...acc, [u.role]: (acc[u.role] ?? 0) + 1 }), {})
     : {};
@@ -44,7 +89,7 @@ export default function Admin() {
   return (
     <>
       <h1>Admin</h1>
-      <p>Create collaborator accounts. Collaborators can ingest and match albums.</p>
+      <p>Create and remove accounts. Collaborators can ingest and match albums.</p>
 
       <section className="matcher-card">
         <h2>Create collaborator account</h2>
@@ -70,7 +115,6 @@ export default function Admin() {
             </button>
           </div>
         </form>
-        <Notice message={message} />
       </section>
 
       <section className="matcher-card">
@@ -84,12 +128,13 @@ export default function Admin() {
             </div>
           )}
         </div>
+        <Notice message={message} />
         {loadError && <div className="auth-error">{loadError}</div>}
         {!users && !loadError && <div className="matcher-loading"><span className="spinner" />Loading accounts…</div>}
         {users && (
           <table className="track-table">
             <thead>
-              <tr><th>Username</th><th>Role</th><th>Created</th></tr>
+              <tr><th>Username</th><th>Role</th><th>Created</th><th></th></tr>
             </thead>
             <tbody>
               {users.map((u) => (
@@ -97,6 +142,7 @@ export default function Admin() {
                   <td>{u.username}</td>
                   <td><span className="role-pill">{u.role}</span></td>
                   <td>{u.created_at}</td>
+                  <td className="account-actions">{actionFor(u)}</td>
                 </tr>
               ))}
             </tbody>

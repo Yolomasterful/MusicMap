@@ -6,8 +6,6 @@ import { useAuth } from "./auth.jsx";
 const FavoritesContext = createContext(null);
 const keyOf = (type, id) => `${type}:${id}`;
 
-// Holds the logged-in user's favourite IDs. Anonymous users get an empty set;
-// toggling while logged out sends them to the login page and back again.
 export function FavoritesProvider({ children }) {
   const { user } = useAuth();
   const navigate = useNavigate();

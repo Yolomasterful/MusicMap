@@ -8,8 +8,6 @@ export const TABLES = {
 };
 const QUALITY_KINDS = ["album", "track"];
 
-// EXISTS-fragment: a service match for `entity` at SQL reference `ref`.
-// Pushes its parameters onto `params` in the order they appear.
 function matched(entity, ref, serviceCode, params) {
   let sql =
     "SELECT 1 FROM service_matches sm JOIN services s ON s.id = sm.service_id " +
@@ -22,15 +20,8 @@ function matched(entity, ref, serviceCode, params) {
   return `EXISTS (${sql})`;
 }
 
-/**
- * kind:               artist | album | track
- * minBitDepth:        e.g. 24  (minimum)
- * minSampleRateHz:    e.g. 96000 (minimum)
- * serviceCode:        restrict match and quality filters to one service
- * browseMatchedOnly:  normal users: only matched content (tracks/artists via their albums)
- */
 export function search({
-  kind, q = "", minBitDepth = null, minSampleRateHz = null,
+  kind, q = "", year = null, minBitDepth = null, minSampleRateHz = null,
   serviceCode = null, browseMatchedOnly = false, limit = 100,
 }) {
   if (!KINDS.includes(kind)) throw new Error(`unknown kind ${kind}`);
@@ -39,7 +30,7 @@ export function search({
   const params = [];
 
   if (q) {
-    conds.push(`e.${col} LIKE ?`);
+    conds.push(`LOWER(e.${col}) LIKE LOWER(?)`);
     params.push(`%${q}%`);
   }
 
@@ -58,6 +49,19 @@ export function search({
     }
   }
 
+  if (year) {
+    if (kind === "album") {
+      conds.push("e.release_year = ?");
+      params.push(year);
+    } else if (kind === "track") {
+      conds.push("EXISTS (SELECT 1 FROM albums al WHERE al.id = e.album_id AND al.release_year = ?)");
+      params.push(year);
+    } else {
+      conds.push("EXISTS (SELECT 1 FROM albums al WHERE al.artist_id = e.id AND al.release_year = ?)");
+      params.push(year);
+    }
+  }
+
   if (QUALITY_KINDS.includes(kind) && (minBitDepth || minSampleRateHz)) {
     let sub =
       "SELECT 1 FROM audio_quality aq JOIN services s ON s.id = aq.service_id " +
@@ -70,9 +74,11 @@ export function search({
   }
 
   const where = conds.length ? conds.join(" AND ") : "1 = 1";
-  // Extra columns per kind. rg_id is the MusicBrainz release group used for cover art.
+
   const extras = {
-    track: ", e.album_id AS album_id",
+    track: ", e.album_id AS album_id" +
+           ", (SELECT ar.name FROM albums al JOIN artists ar ON ar.id = al.artist_id WHERE al.id = e.album_id) AS artist" +
+           ", (SELECT al.title FROM albums al WHERE al.id = e.album_id) AS album",
     album: ", e.mb_release_group_id AS rg_id",
     artist: ", (SELECT al.mb_release_group_id FROM albums al WHERE al.artist_id = e.id " +
             "ORDER BY al.release_year, al.title LIMIT 1) AS rg_id",

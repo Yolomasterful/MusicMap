@@ -2,17 +2,13 @@ import bcrypt from "bcryptjs";
 import { db } from "./db.js";
 import { httpError } from "./errors.js";
 
-// normal: browse and favourite. collaborator: curate matches. admin: also manages accounts.
-// Admins are created only from the command line (make create-user ROLE=admin).
 export const ROLES = ["normal", "collaborator", "admin"];
-// Roles that can ingest, match and fix albums.
+
 export const CURATOR_ROLES = ["collaborator", "admin"];
 export const isCurator = (user) => !!user && CURATOR_ROLES.includes(user.role);
 
 const USERNAME = /^[a-zA-Z0-9_.-]{3,32}$/;
 
-// Rules for accounts created through the web (registration and the admin page).
-// The command line is not limited by these rules.
 export function validateCredentials(username, password) {
   if (typeof username !== "string" || !USERNAME.test(username)) {
     throw httpError(400, "username must be 3-32 letters, numbers, dots, dashes or underscores");
@@ -20,7 +16,7 @@ export function validateCredentials(username, password) {
   if (typeof password !== "string" || password.length < 8) {
     throw httpError(400, "password must be at least 8 characters");
   }
-  // bcrypt only uses the first 72 bytes of a password.
+
   if (Buffer.byteLength(password, "utf8") > 72) {
     throw httpError(400, "password must be 72 bytes or fewer");
   }
@@ -49,7 +45,6 @@ export function authenticate(username, password) {
   return row;
 }
 
-// Attaches req.user (or null) from the session on every request.
 export function loadUser(req, _res, next) {
   req.user = null;
   if (req.session?.userId) {

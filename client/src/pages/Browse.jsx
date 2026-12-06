@@ -37,17 +37,18 @@ export default function Browse() {
   const [bit, setBit] = useState("");
   const [rate, setRate] = useState("");
   const [service, setService] = useState("");
+  const [year, setYear] = useState("");
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [selectedArtist, setSelectedArtist] = useState(null);
-  const [artistAlbums, setArtistAlbums] = useState(null); // null = loading
+  const [artistAlbums, setArtistAlbums] = useState(null); 
   const [notice, setNotice] = useState(null);
   const [exporting, setExporting] = useState(false);
   const sel = useSelection();
 
   const qualityApplies = kind !== "artist";
-  // Selection exports use the chosen service, or Qobuz when "Any" is picked.
+
   const exportService = service || "qobuz";
 
   useEffect(() => {
@@ -57,13 +58,13 @@ export default function Browse() {
     setSelectedArtist(null);
     setArtistAlbums(null);
     const timer = setTimeout(() => {
-      api.search({ kind, q, min_bit_depth: bit, min_sample_rate_khz: rate, service })
+      api.search({ kind, q, year, min_bit_depth: bit, min_sample_rate_khz: rate, service })
         .then((rows) => { if (!cancelled) setResults(rows); })
         .catch((e) => { if (!cancelled) setError(e.message); })
         .finally(() => { if (!cancelled) setLoading(false); });
     }, 250);
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [kind, q, bit, rate, service]);
+  }, [kind, q, year, bit, rate, service]);
 
   function changeKind(next) {
     setKind(next);
@@ -130,6 +131,7 @@ export default function Browse() {
             <SelectBox checked={sel.has(t.id)} onToggle={() => sel.toggle(t.id)} inline />
             <div className="result-main">
               <div className="result-title">{t.name}</div>
+              <div className="result-meta">{[t.artist, t.album].filter(Boolean).join(" · ")}</div>
             </div>
             <div className="row-actions">
               {t.album_id && (
@@ -163,6 +165,12 @@ export default function Browse() {
       </div>
 
       <div className="filter-row">
+        <label className="filter-field">
+          Year
+          <input className="type-filter year-input" inputMode="numeric" maxLength={4}
+                 placeholder="Any" value={year}
+                 onChange={(e) => setYear(e.target.value.replace(/\D/g, ""))} />
+        </label>
         <label className="filter-field">
           Bit depth
           <select className="type-filter" value={bit} disabled={!qualityApplies}

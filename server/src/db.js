@@ -12,10 +12,6 @@ export const db = new Database(dbPath);
 db.pragma("journal_mode = WAL");
 db.pragma("foreign_keys = ON");
 
-// Databases created before the admin role have a users table whose CHECK constraint
-// does not allow 'admin'. SQLite cannot alter a CHECK in place, and CREATE TABLE IF NOT
-// EXISTS skips existing tables, so rebuild the table. Foreign keys are switched off for
-// the rebuild so dropping the old table does not cascade into favorites or matches.
 export function migrateUsersRoles() {
   const row = db.prepare(
     "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'users'"

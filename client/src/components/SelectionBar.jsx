@@ -1,4 +1,4 @@
-// Toolbar shown above a list while items can be selected.
+
 export default function SelectionBar({ count, total, onSelectAll, onClear, actions }) {
   return (
     <div className="selection-bar">
